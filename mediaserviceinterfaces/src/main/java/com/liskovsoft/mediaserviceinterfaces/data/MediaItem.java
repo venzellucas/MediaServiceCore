@@ -41,6 +41,11 @@ public interface MediaItem {
     CharSequence getSecondTitle();
     String getVideoId();
     /**
+     * NEWTUBE(downloads): watchEndpointMusicConfig.musicVideoType of the item's watch endpoint
+     * (MUSIC_VIDEO_TYPE_ATV, _OMV, _UGC, _PODCAST_EPISODE...), or null when the response has none.
+     */
+    default String getMusicVideoType() { return null; }
+    /**
      * Mime content type.<br/>
      * Example: <b>"video/mp4"</b>
      */

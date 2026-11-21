@@ -40,6 +40,7 @@ open class BaseMediaItem : MediaItem {
     protected open val badgeTextItem: String? = null
     protected open val typeItem: Int = MediaItem.TYPE_VIDEO
     protected open val videoIdItem: String? = null
+    protected open val musicVideoTypeItem: String? = null
     protected open val titleItem: String? = null
     protected open val secondTitleItem: CharSequence? = null
     protected open val subTitle: CharSequence? = null
@@ -116,6 +117,10 @@ open class BaseMediaItem : MediaItem {
 
     override fun getVideoId(): String? {
         return _videoIdItem
+    }
+
+    override fun getMusicVideoType(): String? {
+        return musicVideoTypeItem
     }
 
     override fun getProductionDate(): String? {

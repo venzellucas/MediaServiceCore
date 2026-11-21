@@ -62,6 +62,9 @@ internal fun NavigationEndpointItem.getTitle() = getOverlayHeader()?.title?.getT
 internal fun NavigationEndpointItem.getSubtitle() = getOverlayHeader()?.subtitle?.getText()
 internal fun NavigationEndpointItem.getStartTimeSeconds() = watchEndpoint?.startTimeSeconds
 internal fun NavigationEndpointItem.getVideoId() = watchEndpoint?.videoId ?: reelWatchEndpoint?.videoId
+// NEWTUBE(downloads): read-only passthrough, see WatchEndpointItem.
+internal fun NavigationEndpointItem.getMusicVideoType() =
+    watchEndpoint?.watchEndpointMusicSupportedConfigs?.watchEndpointMusicConfig?.musicVideoType
 internal fun NavigationEndpointItem.getPlaylistId() = watchEndpoint?.playlistId ?: watchPlaylistEndpoint?.playlistId
 internal fun NavigationEndpointItem.getIndex() = watchEndpoint?.index
 internal fun NavigationEndpointItem.getFeedbackToken() =
@@ -310,6 +313,8 @@ internal fun ItemWrapper.getType(): Int {
     return MediaItem.TYPE_UNDEFINED
 }
 
+internal fun ItemWrapper.getMusicVideoType() = getVideoItem()?.navigationEndpoint?.getMusicVideoType()
+    ?: getMusicItem()?.navigationEndpoint?.getMusicVideoType() ?: getTileItem()?.onSelectCommand?.getMusicVideoType()
 internal fun ItemWrapper.getVideoId() = getVideoItem()?.getVideoId() ?: getMusicItem()?.getVideoId() ?: getTileItem()?.getVideoId() ?: getRadioItem()?.getVideoId()
     ?: getShortsItem()?.getVideoId() ?: getLockupItem()?.getVideoId()
 internal fun ItemWrapper.getTitle() = getVideoItem()?.getTitle() ?: getMusicItem()?.getTitle() ?: getTileItem()?.getTitle() ?: getPlaylistItem()?.getTitle()

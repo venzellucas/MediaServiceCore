@@ -89,8 +89,19 @@ internal data class WatchEndpointItem(
     val playlistId: String?,
     val index: Int,
     val params: String?,
-    val startTimeSeconds: Int?
-)
+    val startTimeSeconds: Int?,
+    // NEWTUBE(downloads): read-only passthrough of the music type (MUSIC_VIDEO_TYPE_ATV, _OMV,
+    // _UGC, _PODCAST_EPISODE...), so the app can pick a download default. Nothing else uses it.
+    val watchEndpointMusicSupportedConfigs: WatchEndpointMusicSupportedConfigs? = null
+) {
+    data class WatchEndpointMusicSupportedConfigs(
+        val watchEndpointMusicConfig: WatchEndpointMusicConfig?
+    ) {
+        data class WatchEndpointMusicConfig(
+            val musicVideoType: String?
+        )
+    }
+}
 
 internal data class ChannelsEndpoint(
     val channelIds: List<String?>?,

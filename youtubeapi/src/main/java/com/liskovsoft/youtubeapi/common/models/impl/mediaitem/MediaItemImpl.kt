@@ -11,6 +11,7 @@ import com.liskovsoft.youtubeapi.notifications.gen.*
 internal class WrapperMediaItem(private val itemWrapper: ItemWrapper): BaseMediaItem() {
     override val typeItem by lazy { itemWrapper.getType() }
     override val videoIdItem by lazy { itemWrapper.getVideoId() }
+    override val musicVideoTypeItem by lazy { itemWrapper.getMusicVideoType() }
     override val titleItem by lazy { itemWrapper.getTitle() }
     override val secondTitleItem by lazy {
         val videoInfo = arrayOf(userName, viewCountText, publishedTime, upcomingEventText)
