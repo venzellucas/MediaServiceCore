@@ -171,6 +171,8 @@ public class LoungeService {
                 mGSessionId);
         Request request = new Builder().url(url).build();
         OkHttpClient.Builder builder = new OkHttpClient.Builder();
+        // UltimateTube(cookie-auth): every client carries the measurement build's credential watcher.
+        com.liskovsoft.sharedutils.okhttp.interceptors.CredentialWatcher.install(builder);
 
         // No command during one minute could be a sign of hanged connection.
         builder.readTimeout(60_000, TimeUnit.MILLISECONDS);

@@ -14,6 +14,7 @@ import com.liskovsoft.youtubeapi.app.AppService;
 import com.liskovsoft.youtubeapi.app.PoTokenGate;
 import com.liskovsoft.youtubeapi.app.nsigsolver.impl.V8ChallengeProvider;
 import com.liskovsoft.youtubeapi.common.helpers.AppClient;
+import com.liskovsoft.googlecommon.common.helpers.CookieAuth;
 import com.liskovsoft.googlecommon.common.helpers.RetrofitHelper;
 import com.liskovsoft.youtubeapi.videoinfo.V2.sources.KidsChannelMemory;
 import com.liskovsoft.youtubeapi.videoinfo.V2.sources.LiveCardNotes;
@@ -3839,7 +3840,20 @@ public class VideoInfoService extends VideoInfoServiceBase {
 
     private static boolean hasAuthentication() {
         String authorization = RetrofitOkHttpHelper.getAuthHeaders().get("Authorization");
-        return authorization != null && !authorization.isEmpty();
+        // UltimateTube(cookie-auth): in the debug-only measurement build (contract §6b) a WebView
+        // session counts as signed in, so the planner runs its signed-in lane. Never on otherwise.
+        return (authorization != null && !authorization.isEmpty()) || CookieAuth.hasSession();
+    }
+
+    /**
+     * UltimateTube(cookie-auth): the request is about to go out with the account exactly when its
+     * answer will read isAuth() (see setAuth below); the mark becomes the OkHttp AccountRouteTag the
+     * measurement build's cookie interceptor and credential watcher act on (contract §6b).
+     */
+    private static void markIfAccountRoute(Call<?> wrapper, boolean auth) {
+        if (auth && hasAuthentication()) {
+            RetrofitOkHttpHelper.markAccountRoute(wrapper.request());
+        }
     }
 
     @Nullable
@@ -4335,6 +4349,7 @@ public class VideoInfoService extends VideoInfoServiceBase {
     }
 
     private @Nullable VideoInfo getVideoInfo(Call<VideoInfo> wrapper, boolean auth) {
+        markIfAccountRoute(wrapper, auth);
         // NEWTUBE(net): the phone walk needs a refused connection as a transport failure (see
         // RetrofitHelper.getOrThrowOnConnect); TV keeps upstream's null.
         VideoInfo videoInfo = sPreferNoPotClient
@@ -4355,6 +4370,7 @@ public class VideoInfoService extends VideoInfoServiceBase {
     }
 
     private @Nullable VideoInfo getVideoInfoReel(Call<VideoInfoReel> wrapper, boolean auth) {
+        markIfAccountRoute(wrapper, auth);
         VideoInfoReel videoInfo = sPreferNoPotClient
                 ? RetrofitHelper.getOrThrowOnConnect(wrapper, auth) : RetrofitHelper.get(wrapper, auth);
 
@@ -4378,7 +4394,9 @@ public class VideoInfoService extends VideoInfoServiceBase {
         Call<VideoInfoHls> wrapper = mVideoInfoApi.getVideoInfoHls(request.query, request.visitorData,
                 client.getUserAgent(), client.getInnerTubeName(), client.getClientVersion());
 
-        return RetrofitHelper.get(wrapper, client.isAuthCapable() && mAuthBlock);
+        boolean auth = client.isAuthCapable() && mAuthBlock;
+        markIfAccountRoute(wrapper, auth);
+        return RetrofitHelper.get(wrapper, auth);
     }
 
     private void applyFixesIfNeeded(VideoInfo result, String videoId, String clickTrackingParams) {

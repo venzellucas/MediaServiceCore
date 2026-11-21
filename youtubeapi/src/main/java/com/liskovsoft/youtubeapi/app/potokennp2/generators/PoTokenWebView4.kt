@@ -9,8 +9,11 @@ import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import androidx.annotation.MainThread
+import androidx.webkit.ProfileStore
 import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.liskovsoft.googlecommon.common.helpers.CookieAuth
 import com.grack.nanojson.JsonObject
 import com.grack.nanojson.JsonWriter
 import com.liskovsoft.sharedutils.mylogger.Log
@@ -84,6 +87,8 @@ internal class PoTokenWebView4 private constructor(
 
     //region Initialization
     init {
+        // Must run before any other call on this WebView (WebViewCompat.setProfile).
+        isolateFromAccountSession(webView)
         val webViewSettings = webView.settings
         //noinspection SetJavaScriptEnabled we want to use JavaScript!
         webViewSettings.javaScriptEnabled = true
@@ -553,6 +558,32 @@ internal class PoTokenWebView4 private constructor(
     //endregion
 
     companion object : PoTokenGenerator.Factory {
+        /** UltimateTube(cookie-auth): the PO-token WebView's own androidx.webkit profile (§6a). */
+        internal const val PO_TOKEN_PROFILE = "ut_po_token"
+
+        /**
+         * UltimateTube(cookie-auth), contract revision 10 §6a/§6b (c): in the debug-only measurement
+         * build this WebView, loaded with base https://www.youtube.com, gets its own profile (own
+         * cookie jar) where MULTI_PROFILE exists, so the anonymous PO token never sees the account
+         * session in the default CookieManager. Without the feature it stays on the shared one and
+         * the line says so: that case is measured separately. Off outside the measurement build.
+         */
+        @MainThread
+        private fun isolateFromAccountSession(webView: WebView) {
+            if (!CookieAuth.isEnabled()) return
+            val supported = try {
+                WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
+            } catch (_: Throwable) {
+                false
+            }
+            if (supported) {
+                ProfileStore.getInstance().getOrCreateProfile(PO_TOKEN_PROFILE)
+                WebViewCompat.setProfile(webView, PO_TOKEN_PROFILE)
+            }
+            android.util.Log.d("NetPath", "pot-profile isolated=" + (if (supported) "y" else "n") +
+                " multiProfile=" + (if (supported) "y" else "n"))
+        }
+
         private val TAG = PoTokenWebView4::class.simpleName
         // Public API key used by BotGuard, which has been got by looking at BotGuard requests
         private const val GOOGLE_API_KEY = "AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw" // NOSONAR

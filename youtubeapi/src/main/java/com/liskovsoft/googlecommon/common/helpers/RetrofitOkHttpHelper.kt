@@ -3,6 +3,7 @@ package com.liskovsoft.googlecommon.common.helpers
 import com.google.net.cronet.okhttptransport.CronetInterceptor
 import com.liskovsoft.sharedutils.cronet.CronetManager
 import com.liskovsoft.sharedutils.helpers.Helpers
+import com.liskovsoft.sharedutils.okhttp.AccountRouteTag
 import com.liskovsoft.sharedutils.okhttp.OkHttpManager
 import com.liskovsoft.youtubeapi.common.helpers.AppConstants
 import com.liskovsoft.youtubeapi.app.AppService
@@ -30,6 +31,9 @@ internal object RetrofitOkHttpHelper {
     private const val NEXT_PATH = "/youtubei/v1/next"
     private const val YOUTUBE_ORIGIN = "https://www.youtube.com"
     private val authSkipList = Collections.synchronizedList(mutableListOf<Request>())
+    // UltimateTube(cookie-auth): /player requests whose planner route carries the account; the
+    // interceptor turns the mark into an AccountRouteTag on the outgoing request (contract §6b).
+    private val accountRouteMarks = Collections.synchronizedList(mutableListOf<Request>())
     private val playerRequestIds = AtomicLong()
     private val nextRequestIds = AtomicLong()
     private val apiRequestIds = AtomicLong()
@@ -48,6 +52,16 @@ internal object RetrofitOkHttpHelper {
         synchronized(authSkipList) {
             if (!authSkipList.contains(request)) {
                 authSkipList.add(request)
+            }
+        }
+    }
+
+    /** The /player [request] about to run goes out on a route that carries the account (isAuth()). */
+    @JvmStatic
+    fun markAccountRoute(request: Request) {
+        synchronized(accountRouteMarks) {
+            if (!accountRouteMarks.contains(request)) {
+                accountRouteMarks.add(request)
             }
         }
     }
@@ -185,10 +199,19 @@ internal object RetrofitOkHttpHelper {
             applyHeaders(this.commonHeaders, headers, requestBuilder)
 
             val url = request.url.toString()
+            val accountRoute = accountRouteMarks.remove(request)
+            if (accountRoute) {
+                requestBuilder.tag(AccountRouteTag::class.java, AccountRouteTag.INSTANCE)
+            }
 
             if (apiPrefixes.any { url.startsWith(it) }) {
                 val doSkipAuth = authSkipList.remove(request)
                 val isPlayer = isPlayerEndpoint(request)
+                // UltimateTube(cookie-auth): debug measurement build only (CookieAuth is never
+                // enabled otherwise). The WebView session goes only where authHeaders would apply
+                // - not skip-auth, never Drive - and only on account routes (CookieAuth.isAccountRoute).
+                val cookieSession = !doSkipAuth && authHeaders["Authorization"].isNullOrEmpty() &&
+                    CookieAuth.isEnabled() && CookieAuth.isAccountRoute(request.url, accountRoute)
 
                 // Empty Home fix (anonymous user) and improve Recommendations for everyone
                 if (visitorApiSuffixes.any { url.contains(it) })
@@ -205,7 +228,7 @@ internal object RetrofitOkHttpHelper {
 
                 val tParam = if (tParamSuffixes.any { url.contains(it) }) YouTubeHelper.generateTParameter() else null
 
-                if (authHeaders.isEmpty() || doSkipAuth) {
+                if ((authHeaders.isEmpty() && !cookieSession) || doSkipAuth) {
                     // Match yt-dlp's anonymous player call: it is keyless. Authenticated TV calls
                     // retain their existing key/auth behavior and all non-player APIs are unchanged.
                     val apiKey = if (isPlayer) null else AppConstants.API_KEY
@@ -214,6 +237,14 @@ internal object RetrofitOkHttpHelper {
                 } else {
                     applyQueryKeys(mapOf("prettyPrint" to "false", "t" to tParam), request, requestBuilder)
                     applyHeaders(authHeaders, headers, requestBuilder)
+                    if (cookieSession) {
+                        val tagged = if (accountRoute) {
+                            request.newBuilder().tag(AccountRouteTag::class.java, AccountRouteTag.INSTANCE).build()
+                        } else {
+                            request
+                        }
+                        CookieAuth.addSession(tagged, requestBuilder)
+                    }
                 }
             }
 
@@ -257,6 +288,8 @@ internal object RetrofitOkHttpHelper {
     ): okhttp3.Response {
         if (response.code != 401) return response
         val rejected = request.header("Authorization") ?: return response
+        // A cookie session (debug measurement build) is not an OAuth token: nothing to refresh.
+        if (rejected.startsWith("SAPISID")) return response
 
         val refreshed = try {
             com.liskovsoft.youtubeapi.service.YouTubeSignInService.instance().refreshRejectedAuthHeader(rejected)

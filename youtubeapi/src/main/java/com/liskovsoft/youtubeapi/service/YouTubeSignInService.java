@@ -215,7 +215,10 @@ public class YouTubeSignInService implements SignInService {
     @Override
     public boolean isSigned() {
         // Condition created for the case when a device in offline mode.
-        return mAccountManager.getSelectedAccount() != null;
+        // UltimateTube(cookie-auth): the debug-only measurement build (contract §6b) also counts a
+        // WebView session; CookieAuth is never enabled outside it.
+        return mAccountManager.getSelectedAccount() != null
+                || com.liskovsoft.googlecommon.common.helpers.CookieAuth.hasSession();
     }
 
     @Override

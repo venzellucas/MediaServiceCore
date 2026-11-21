@@ -84,12 +84,13 @@ public class LoungeSenderSession {
         mDeviceId = deviceId;
         mTokenRefresher = tokenRefresher;
         mListener = listener;
-        mCommandClient = new OkHttpClient.Builder()
+        // UltimateTube(cookie-auth): every client carries the measurement build's credential watcher.
+        mCommandClient = com.liskovsoft.sharedutils.okhttp.interceptors.CredentialWatcher.install(new OkHttpClient.Builder())
                 .connectTimeout(COMMAND_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                 .readTimeout(COMMAND_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                 .writeTimeout(COMMAND_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                 .build();
-        mStreamClient = new OkHttpClient.Builder()
+        mStreamClient = com.liskovsoft.sharedutils.okhttp.interceptors.CredentialWatcher.install(new OkHttpClient.Builder())
                 .readTimeout(STREAM_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                 .build();
     }
