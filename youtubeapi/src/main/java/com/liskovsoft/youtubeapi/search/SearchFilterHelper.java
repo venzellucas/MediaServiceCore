@@ -102,9 +102,49 @@ final class SearchFilterHelper {
             return null;
         }
 
+        if ((options & SearchOptions.COMBINE_FILTERS) != 0) {
+            int filters = options & ~SearchOptions.COMBINE_FILTERS;
+            // Keep the native TV samples byte-for-byte for any single selection.
+            if (Integer.bitCount(filters) <= 1) return toParams(filters);
+            return combinedParams(filters);
+        }
         init();
 
         return sParams[getUploadDateIndex(options)][getDurationIndex(options)][getTypeIndex(options)][getFeaturesIndex(options)][getSortByIndex(options)];
+    }
+
+    // The same protobuf key/value fields present in the native TV query samples above.
+    // Build them independently when a phone user applies several selections at once.
+    private static String combinedParams(int options) {
+        java.io.ByteArrayOutputStream filters = new java.io.ByteArrayOutputStream();
+        int date = getUploadDateIndex(options);
+        int type = getTypeIndex(options);
+        int duration = getDurationIndex(options);
+        if (date != UPLOAD_DATE_ALL) { filters.write(8); filters.write(date); }
+        if (type != TYPE_ANY) { filters.write(16); filters.write(type); }
+        if (duration != DURATION_ANY) {
+            filters.write(24);
+            filters.write(duration == DURATION_BETWEEN_4_20 ? 3 : duration == DURATION_OVER_20 ? 2 : 1);
+        }
+        if ((options & SearchOptions.FEATURE_LIVE) != 0) { filters.write(64); filters.write(1); }
+        if ((options & SearchOptions.FEATURE_4K) != 0) { filters.write(112); filters.write(1); }
+        if ((options & SearchOptions.FEATURE_HDR) != 0) {
+            filters.write(200); filters.write(1); filters.write(1);
+        }
+        java.io.ByteArrayOutputStream result = new java.io.ByteArrayOutputStream();
+        int sort = getSortByIndex(options);
+        if (sort != SORT_BY_RELEVANCE) {
+            result.write(8);
+            result.write(sort == SORT_BY_UPLOAD_DATE ? 2 : sort == SORT_BY_VIEW_COUNT ? 3 : 1);
+        }
+        if (filters.size() > 0) {
+            byte[] data = filters.toByteArray();
+            result.write(18);
+            result.write(data.length);
+            result.write(data, 0, data.length);
+        }
+        if (result.size() == 0) return null;
+        return okio.ByteString.of(result.toByteArray()).base64().replace("+", "%2B").replace("/", "%2F").replace("=", "%3D");
     }
 
     private static int getUploadDateIndex(int options) {

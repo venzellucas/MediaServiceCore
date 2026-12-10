@@ -292,7 +292,7 @@ private fun ItemWrapper.getShortsItem() = shortsLockupViewModel
 private fun ItemWrapper.getLockupItem() = lockupViewModel
 
 internal fun ItemWrapper.getType(): Int {
-    if (getChannelItem() != null)
+    if (getChannelItem() != null || getLockupItem()?.contentType == "LOCKUP_CONTENT_TYPE_CHANNEL")
         return MediaItem.TYPE_CHANNEL
     if (getPlaylistItem() != null)
         return MediaItem.TYPE_PLAYLIST

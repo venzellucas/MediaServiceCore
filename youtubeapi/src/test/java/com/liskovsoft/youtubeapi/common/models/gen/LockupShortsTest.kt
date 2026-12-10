@@ -1,6 +1,8 @@
 package com.liskovsoft.youtubeapi.common.models.gen
 
 import com.google.gson.Gson
+import com.liskovsoft.mediaserviceinterfaces.data.MediaItem
+import org.junit.Assert.assertEquals
 import com.liskovsoft.youtubeapi.common.models.impl.mediaitem.WrapperMediaItem
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,6 +23,16 @@ class LockupShortsTest {
             "rendererContext": {"commandContext": {"onTap": {"innertubeCommand": $command}}}
         }}
     """.trimIndent(), ItemWrapper::class.java)
+
+    @Test
+    fun tvChannelSearchLockupHasChannelTypeAndItsExplicitBrowseId() {
+        val id = "UCZU9T1ceaOgwfLRq7OKFU4Q"
+        val item = lockup(id, "LOCKUP_CONTENT_TYPE_CHANNEL", """{"browseEndpoint":{"browseId":"$id"}}""")
+        val row = WrapperMediaItem(item)
+        assertEquals(MediaItem.TYPE_CHANNEL, row.type)
+        assertEquals(id, row.channelId)
+        assertEquals(null, row.videoId)
+    }
 
     @Test
     fun lockupOpeningTheReelPlayerIsAShort() {

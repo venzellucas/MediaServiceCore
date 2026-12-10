@@ -1,6 +1,8 @@
 package com.liskovsoft.mediaserviceinterfaces.data;
 
 public interface SearchOptions {
+    /** Encode the full combination of selected filters. */
+    int COMBINE_FILTERS = 1 << 29;
     int UPLOAD_DATE_LAST_HOUR = 0b1;
     int UPLOAD_DATE_TODAY = 0b10;
     int UPLOAD_DATE_THIS_WEEK = 0b100;
